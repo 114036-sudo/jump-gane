@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>萬壑松風：李唐的墨色冒險</title>
+
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#8c9e8e">
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #e8e2d0;
+            font-family: "Microsoft JhengHei", sans-serif;
+        }
+        canvas {
+            display: block;
+            background: linear-gradient(to bottom, #d4c5a9 0%, #8c9e8e 100%);
+        }
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #2c3e50;
+            pointer-events: none;
+        }
+        .info {
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px white;
+        }
+    </style>
+</head>
+
+<body>
+<div id="ui">
+    <div class="info">李唐《萬壑松風圖》遊戲模式</div>
+    <div class="info">得分（金帶）：<span id="score">0</span></div>
+    <div class="info" style="font-size:14px;">
+        操作：← → 移動，空白鍵跳躍
+    </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let score = 0;
+let gameOver = false;
+
+// 玩家
+const player = {
+    x: 100,
+    y: canvas.height - 150,
+    width: 40,
+    height: 60,
+    vx: 0,
+    vy: 0,
+    speed: 5,
+    jumpPower: -15,
+    gravity: 0.8,
+    grounded: false,
+    color: '#34495e'
+};
+
+// 平台
+const platforms = [];
+const platformWidth = 200;
+
+function createPlatform(x, y, width = platformWidth) {
+    platforms.push({ x, y, width, height: 40 });
+}
+
+function init() {
+    platforms.length = 0;
+    createPlatform(50, canvas.height - 100, 300);
+    for (let i = 1; i < 20; i++) {
+        createPlatform(i * 350, canvas.height - 100 - Math.random() * 250);
+    }
+}
+
+// 斧劈皴
+function drawAxeCut(x, y, w, h) {
+    ctx.fillStyle = '#5d5d5d';
+    ctx.fillRect(x, y, w, h);
+
+    ctx.strokeStyle = '#2c3e50';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < w; i += 15) {
+        ctx.beginPath();
+        ctx.moveTo(x + i, y);
+        ctx.lineTo(x + i - 10, y + h);
+        ctx.stroke();
+    }
+
+    ctx.fillStyle = '#2d5a27';
+    ctx.beginPath();
+    ctx.moveTo(x + 20, y);
+    ctx.lineTo(x + 40, y - 40);
+    ctx.lineTo(x + 60, y);
+    ctx.fill();
+}
+
+// 控制
+const keys = {};
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+function update() {
+    if (keys['ArrowLeft']) player.vx = -player.speed;
+    else if (keys['ArrowRight']) player.vx = player.speed;
+    else player.vx *= 0.8;
+
+    if ((keys['Space'] || keys['ArrowUp']) && player.grounded) {
+        player.vy = player.jumpPower;
+        player.grounded = false;
+    }
+
+    player.vy += player.gravity;
+    player.x += player.vx;
+    player.y += player.vy;
+
+    player.grounded = false;
+    platforms.forEach(p => {
+        if (
+            player.x < p.x + p.width &&
+            player.x + player.width > p.x &&
+            player.y + player.height > p.y &&
+            player.y + player.height < p.y + p.height &&
+            player.vy >= 0
+        ) {
+            player.grounded = true;
+            player.vy = 0;
+            player.y = p.y - player.height;
+        }
+    });
+
+    if (player.y > canvas.height) {
+        alert("李唐墜入萬壑深淵！得分：" + score);
+        player.x = 100;
+        player.y = 100;
+        score = 0;
+        scoreEl.innerText = score;
+    }
+
+    if (Math.floor(player.x / 350) > score) {
+        score++;
+        scoreEl.innerText = score;
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const cameraX = -player.x + 200;
+    ctx.save();
+    ctx.translate(cameraX, 0);
+
+    ctx.fillStyle = 'rgba(44,62,80,0.1)';
+    for (let i = 0; i < 10; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 800, canvas.height);
+        ctx.lineTo(i * 800 + 400, 100);
+        ctx.lineTo(i * 800 + 800, canvas.height);
+        ctx.fill();
+    }
+
+    platforms.forEach(p => drawAxeCut(p.x, p.y, p.width, p.height));
+
+    ctx.fillStyle = player.color;
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(player.x + 5, player.y + 5, 30, 15);
+
+    ctx.restore();
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+init();
+gameLoop();
+
+window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+
+// 註冊 Service Worker
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+}
+</script>
+</body>
+</html>
